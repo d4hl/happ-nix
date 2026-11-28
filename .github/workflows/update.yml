@@ -9,7 +9,7 @@ on:
       prerelease:
         description: Allow pre-releases (off = highest stable semver)
         type: boolean
-        default: false
+        default: true
       version:
         description: Version (blank = resolve automatically)
         type: string
@@ -61,7 +61,7 @@ jobs:
         id: update
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PRERELEASE: ${{ inputs.prerelease }}
+          PRERELEASE: ${{ github.event_name == 'schedule' || inputs.prerelease }}
           VERSION: ${{ inputs.version }}
           UPDATE_FLAKE: ${{ inputs.update_flake }}
           BASELINE: ${{ steps.baseline.outputs.version }}
