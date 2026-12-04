@@ -12,13 +12,18 @@ Built from the official `.deb` package, unpacked into the Nix store, with
 ### When using the NixOS module, happd is granted with full root privileges. Use it with caution.
 ### If you have an idea on how to restrict its privileges using Linux capabilities, please consider opening a pull request.
 
+> [!IMPORTANT]
+> Use the `release` branch for regular installs. It follows the Happ release
+> marked **Latest** on GitHub. The `main` branch also receives pre-releases, which
+> may break your installation.
+
 ## Quick start
 
 ```bash
 # Run GUI directly
-nix run github:d4hl/happ-nix
+nix run github:d4hl/happ-nix/release
 # or
-nix run github:d4hl/happ-nix#happ
+nix run github:d4hl/happ-nix/release#happ
 ```
 
 ## Flake outputs
@@ -35,7 +40,7 @@ nix run github:d4hl/happ-nix#happ
 
 ```nix
 {
-  inputs.happ-nix.url = "github:d4hl/happ-nix";
+  inputs.happ-nix.url = "github:d4hl/happ-nix/release";
 
   outputs = { nixpkgs, happ-nix, ... }: {
     nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {

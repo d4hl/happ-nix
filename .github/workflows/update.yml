@@ -7,15 +7,15 @@ on:
   workflow_dispatch:
     inputs:
       prerelease:
-        description: Allow pre-releases (off = highest stable semver)
+        description: Allow pre-releases on main (off = highest stable semver)
         type: boolean
         default: true
       version:
-        description: Version (blank = resolve automatically)
+        description: Version for main (blank = resolve automatically)
         type: string
         default: ""
       update_flake:
-        description: Update flake.lock
+        description: Update flake.lock on main
         type: boolean
         default: false
 
@@ -29,25 +29,38 @@ concurrency:
 
 jobs:
   update:
+    name: Update ${{ matrix.base }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - base: main
+            update_branch: auto/update-happ
+          - base: release
+            update_branch: auto/update-happ-release
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.base }}
 
       - uses: cachix/install-nix-action@v31
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
 
-      # The pending bump is what a re-run must never undo: it is the version
-      # already sitting in the auto/update-happ branch, which is newer than main.
+      # On main, preserve a newer version already proposed by the bot.
       - name: Determine baseline
+        if: matrix.base == 'main'
         id: baseline
+        env:
+          UPDATE_BRANCH: ${{ matrix.update_branch }}
         run: |
           base=$(sed -n 's/^[[:space:]]*version = "\(.*\)";.*/\1/p' happ.nix | head -n1)
           pending=""
 
-          if git fetch --no-tags --depth=1 origin auto/update-happ 2>/dev/null; then
+          if git fetch --no-tags --depth=1 origin "$UPDATE_BRANCH" 2>/dev/null; then
             pending=$(git show FETCH_HEAD:happ.nix 2>/dev/null |
               sed -n 's/^[[:space:]]*version = "\(.*\)";.*/\1/p' | head -n1 || true)
           fi
@@ -61,6 +74,7 @@ jobs:
         id: update
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BASE_BRANCH: ${{ matrix.base }}
           PRERELEASE: ${{ github.event_name == 'schedule' || inputs.prerelease }}
           VERSION: ${{ inputs.version }}
           UPDATE_FLAKE: ${{ inputs.update_flake }}
@@ -69,15 +83,18 @@ jobs:
           notes=/tmp/release-notes.md
           args=()
 
-          if [[ "$PRERELEASE" == "true" ]]; then
-            args+=(--prerelease)
+          if [[ "$BASE_BRANCH" == "release" ]]; then
+            args+=(--latest --allow-downgrade)
           else
-            args+=(--stable)
+            if [[ "$PRERELEASE" == "true" ]]; then
+              args+=(--prerelease)
+            else
+              args+=(--stable)
+            fi
+            [[ -n "$VERSION" ]] && args+=(--version "$VERSION")
+            [[ -n "$BASELINE" ]] && args+=(--floor "$BASELINE")
+            [[ "$UPDATE_FLAKE" == "true" ]] && args+=(--update-flake)
           fi
-
-          [[ -n "$VERSION" ]] && args+=(--version "$VERSION")
-          [[ -n "$BASELINE" ]] && args+=(--floor "$BASELINE")
-          [[ "$UPDATE_FLAKE" == "true" ]] && args+=(--update-flake)
 
           ./scripts/update.sh --notes "$notes" "${args[@]}"
 
@@ -104,12 +121,14 @@ jobs:
           nix build --no-link .#happ
 
       - name: Create Pull Request
-        if: steps.verify.outputs.changed == 'true'
+        # When Latest returns to the version on release, close any stale bump.
+        if: steps.verify.outputs.changed == 'true' || matrix.base == 'release'
         uses: peter-evans/create-pull-request@v8
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           commit-message: "happ: update to ${{ steps.update.outputs.version }}"
-          branch: auto/update-happ
+          base: ${{ matrix.base }}
+          branch: ${{ matrix.update_branch }}
           delete-branch: true
           title: "happ: update to ${{ steps.update.outputs.version }}"
           labels: automated

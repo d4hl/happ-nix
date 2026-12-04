@@ -10,8 +10,7 @@ PKG_FILE="happ.nix"
 # Selection mode:
 #   stable      - highest semver among non-prerelease releases (default)
 #   prerelease  - highest semver among all releases
-#   latest      - trust the upstream "Latest" marker (upstream marks stale
-#                 releases as latest, so this is kept only for compatibility)
+#   latest      - use the upstream release marked "Latest" on GitHub
 MODE="stable"
 PIN_VERSION=""
 FLOOR=""
@@ -30,7 +29,7 @@ Update happ.nix to a newer happ-desktop release.
 Options:
   --stable           Consider stable releases only, pick highest semver (default)
   --prerelease       Consider pre-releases too, pick highest semver
-  --latest           Trust the upstream "Latest" release marker (deprecated)
+  --latest           Use the upstream release marked "Latest" on GitHub
   --version VER      Use a specific release version
   --asset NAME       Release asset (default: Happ.linux.x64.deb)
   --floor VER        Refuse to resolve anything older than VER
@@ -193,7 +192,7 @@ echo "Current version : $OLD_VERSION"
 echo "Resolved version: $NEW_VERSION (mode: $MODE)"
 echo "Asset           : $ASSET"
 
-if [[ "$CMP" == 0 && "$UPDATE_FLAKE" -eq 0 ]]; then
+if [[ "$CMP" == 0 && "$UPDATE_FLAKE" -eq 0 && ( "$MODE" != "latest" || "$OLD_VERSION" == "$NEW_VERSION" ) ]]; then
   echo "Already up to date"
   exit 0
 fi
