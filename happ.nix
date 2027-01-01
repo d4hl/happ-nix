@@ -1,5 +1,7 @@
-{ pkgs, lib }:
-
+{
+  pkgs,
+  lib,
+}:
 pkgs.stdenv.mkDerivation rec {
   pname = "happ-desktop";
   version = "4.9.4";
@@ -48,6 +50,10 @@ pkgs.stdenv.mkDerivation rec {
     substituteInPlace \
       $out/share/applications/Happ.desktop \
       --replace-fail "/opt/happ/bin/Happ" "$out/bin/happ"
+
+    mkdir -p $out/happ/bin/lib/fonts
+    find ${pkgs.dejavu_fonts}/share/fonts ${pkgs.noto-fonts-color-emoji}/share/fonts \
+      -name '*.ttf' -exec ln -s -t $out/happ/bin/lib/fonts {} +
 
     runHook postInstall
   '';
